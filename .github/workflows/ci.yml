@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build:
     name: CI / Build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, ARM64, linux-container]
 
     steps:
       - name: Checkout

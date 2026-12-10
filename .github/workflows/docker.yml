@@ -13,22 +13,28 @@ on:
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    concurrency:
+      group: ${{ github.event_name == 'pull_request' && format('pr-build-{0}', github.run_id) || 'docker-publish' }}
+      cancel-in-progress: false
+      queue: max
+    runs-on: [self-hosted, Linux, X64, linux-vm, ubuntu24]
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-
-      # https://github.com/docker/setup-qemu-action#usage
-      - name: Set up QEMU
-        if: github.event_name != 'pull_request'
-        uses: docker/setup-qemu-action@v4
 
       # setup Docker build action
       - name: Set up Docker Buildx
         id: buildx
         uses: docker/setup-buildx-action@v4
+        with:
+          # Use the VM's Rosetta handler rather than BuildKit's bundled QEMU.
+          driver-opts: image=moby/buildkit@sha256:7583a0667093d941826bcd1d2878d6a360dfd08a82c93e6d6a6f6cce78801e12
 
       - name: Login to DockerHub
         if: github.event_name != 'pull_request' && github.repository == github.event.repository.full_name && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
